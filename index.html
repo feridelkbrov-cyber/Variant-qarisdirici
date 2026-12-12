@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test Variant Qarışdırıcı</title>
+  <!-- Word (.docx) oxumaq və yazmaq üçün kitabxanalar -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --success: #10b981;
+      --accent: #f59e0b;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.5;
+    }
+
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+      background: var(--card);
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      align-items: center;
+    }
+
+    button, .file-label {
+      background: var(--primary);
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button:hover, .file-label:hover { background: var(--primary-hover); }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.success { background: var(--success); }
+    button.success:hover { background: #059669; }
+    input[type="file"] { display: none; }
+
+    .checkbox-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--text);
+      margin-left: auto;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .checkbox-group { margin-left: 0; }
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+    textarea {
+      width: 100%;
+      height: 460px;
+      background: #0b1120;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-size: 0.95rem;
+      resize: vertical;
+      line-height: 1.6;
+    }
+    textarea:focus { outline: 2px solid var(--primary); border-color: transparent; }
+
+    .answer-key-box {
+      margin-top: 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .key-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .key-badge {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.95rem;
+    }
+    .key-badge span { color: var(--accent); font-weight: bold; }
+    .status { font-size: 0.85rem; color: var(--success); margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Test Variant Qarışdırıcı (A → A, B, C, D, E)</h1>
+        <div class="subtitle">Doğru cavabı A variantında olan sualların variantlarını avtomatik qarışdırır və cavab açarını yaradır</div>
+      </div>
+      <span id="statusMsg" class="status"></span>
+    </header>
+
+    <div class="controls">
+      <label class="file-label">
+        📄 Word (.docx) Yüklə
+        <input type="file" id="docxInput" accept=".docx" />
+      </label>
+      <button class="secondary" onclick="loadSample()">Nümunə Suallar</button>
+      <button onclick="shuffleTests()">🔀 Variantları Qarışdır</button>
+      <button class="success" onclick="downloadDocx()">⬇️ Word (.docx) kimi yüklə</button>
+
+      <label class="checkbox-group">
+        <input type="checkbox" id="markCorrect" />
+        Qarışmış testdə doğru cavabı işarələ (✔)
+      </label>
+    </div>
+
+    <div class="grid">
+      <div class="panel">
+        <div class="panel-header">
+          <span>1. Orijinal Suallar (Doğru cavab = A)</span>
+          <button class="secondary" style="padding: 4px 10px; font-size: 0.8rem;" onclick="clearAll()">Təmizlə</button>
+        </div>
+        <textarea id="inputText" placeholder="Sualları bura yapışdırın və ya yuxarıdan .docx faylı seçin...
+
+Nümunə format:
+1. Kompüter şəbəkələrində IP nəyin qısaltmasıdır?
+A) Internet Protocol
+B) Internal Program
+C) Interface Process
+D) Integrated Port
+E) Instant Packet"></textarea>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <span>2. Qarışdırılmış Suallar</span>
+          <button class="secondary" style="padding: 4px 10px; font-size: 0.8rem;" onclick="copyResult()">Kopyala</button>
+        </div>
+        <textarea id="outputText" readonly placeholder="Qarışdırılmış suallar burada görünəcək..."></textarea>
+      </div>
+    </div>
+
+    <div class="answer-key-box">
+      <div class="panel-header">
+        <span>3. Yeni Cavab Açarı</span>
+        <button class="secondary" style="padding: 4px 10px; font-size: 0.8rem;" onclick="copyKey()">Açarı Kopyala</button>
+      </div>
+      <div id="answerKeyContainer" class="key-grid">
+        <span style="color: var(--muted); font-size: 0.9rem;">Suallar qarışdırıldıqdan sonra yeni cavab açarı burada görünəcək.</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let lastParsedResults = [];
+
+    function showStatus(msg) {
+      const el = document.getElementById('statusMsg');
+      el.textContent = msg;
+      setTimeout(() => { el.textContent = ''; }, 3000);
+    }
+
+    function loadSample() {
+      document.getElementById('inputText').value =
+`1. OSI modelinin neçə səviyyəsi var?
+A) 7 səviyyə
+B) 5 səviyyə
+C) 4 səviyyə
+D) 6 səviyyə
+E) 8 səviyyə
+
+2. Aşağıdakılardan hansı əməliyyat sistemi nüvəsidir?
+A) Linux Kernel
+B) Apache HTTP Server
+C) PostgreSQL
+D) Docker Engine
+E) Nginx
+
+3. IPv4 ünvanı neçə bitdən ibarətdir?
+A) 32 bit
+B) 64 bit
+C) 128 bit
+D) 16 bit
+E) 48 bit`;
+      shuffleTests();
+    }
+
+    function clearAll() {
+      document.getElementById('inputText').value = '';
+      document.getElementById('outputText').value = '';
+      document.getElementById('answerKeyContainer').innerHTML =
+        '<span style="color: var(--muted); font-size: 0.9rem;">Suallar qarışdırıldıqdan sonra yeni cavab açarı burada görünəcək.</span>';
+      lastParsedResults = [];
+    }
+
+    // Word (.docx) faylını oxumaq
+    document.getElementById('docxInput').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        mammoth.extractRawText({ arrayBuffer: event.target.result })
+          .then(function(result) {
+            document.getElementById('inputText').value = result.value.trim();
+            showStatus('Word faylı uğurla oxundu!');
+            shuffleTests();
+          })
+          .catch(function(err) {
+            alert('Fayl oxunarkən xəta baş verdi: ' + err.message);
+          });
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    // Fisher-Yates qarışdırma alqoritmi
+    function shuffleArray(array) {
+      const arr = [...array];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function parseQuestions(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(l => l !== '');
+      const questions = [];
+      let currentQ = null;
+
+      // Variantları tanıyan regex: A) , A. , a) , A- və s.
+      const optionRegex = /^([A-Ea-e])[\)\.\-\:]\s*(.+)$/;
+      // Sual başlığını tanıyan regex: 1. , 1) , Sual 1: və s.
+      const questionStartRegex = /^(?:Sual\s*)?(\d+)[\)\.\-\:]\s*(.+)$/i;
+
+      for (const line of lines) {
+        const optMatch = line.match(optionRegex);
+        if (optMatch && currentQ) {
+          const letter = optMatch[1].toUpperCase();
+          const text = optMatch[2].trim();
+          currentQ.options.push({ originalLetter: letter, text });
+          continue;
+        }
+
+        const qMatch = line.match(questionStartRegex);
+        if (qMatch) {
+          if (currentQ) questions.push(currentQ);
+          currentQ = {
+            number: qMatch[1],
+            questionText: qMatch[2].trim(),
+            options: []
+          };
+        } else if (currentQ && currentQ.options.length === 0) {
+          // Çoxsətirli sual mətni
+          currentQ.questionText += ' ' + line;
+        } else if (currentQ && currentQ.options.length > 0) {
+          // Çoxsətirli variant mətni
+          currentQ.options[currentQ.options.length - 1].text += ' ' + line;
+        }
+      }
+      if (currentQ) questions.push(currentQ);
+      return questions;
+    }
+
+    function shuffleTests() {
+      const rawText = document.getElementById('inputText').value;
+      if (!rawText.trim()) {
+        alert('Zəhmət olmasa əvvəlcə sualları daxil edin.');
+        return;
+      }
+
+      const parsed = parseQuestions(rawText);
+      if (parsed.length === 0) {
+        alert('Suallar tanınmadı. Sualların "1. Sual mətni" və variantların "A) ..." formatında olduğuna əmin olun.');
+        return;
+      }
+
+      const markCorrect = document.getElementById('markCorrect').checked;
+      const letters = ['A', 'B', 'C', 'D', 'E'];
+      lastParsedResults = [];
+
+      const outputBlocks = [];
+      const keyContainer = document.getElementById('answerKeyContainer');
+      keyContainer.innerHTML = '';
+
+      parsed.forEach((q, idx) => {
+        const qNum = q.number || (idx + 1);
+        if (q.options.length === 0) {
+          outputBlocks.push(`${qNum}. ${q.questionText}`);
+          return;
+        }
+
+        // İlk variant (A) doğru cavab kimi qəbul edilir
+        const mappedOptions = q.options.map((opt, i) => ({
+          text: opt.text,
+          isCorrect: i === 0 || opt.originalLetter === 'A'
+        }));
+
+        // Yalnız bir doğru cavab saxla (birinci A)
+        let foundCorrect = false;
+        mappedOptions.forEach(o => {
+          if (o.isCorrect && !foundCorrect) {
+            foundCorrect = true;
+          } else {
+            o.isCorrect = false;
+          }
+        });
+
+        const shuffled = shuffleArray(mappedOptions);
+        let newCorrectLetter = '?';
+
+        const formattedOptions = shuffled.map((opt, i) => {
+          const newLetter = letters[i] || String.fromCharCode(65 + i);
+          if (opt.isCorrect) newCorrectLetter = newLetter;
+          const marker = (markCorrect && opt.isCorrect) ? ' ✔' : '';
+          return `${newLetter}) ${opt.text}${marker}`;
+        });
+
+        lastParsedResults.push({
+          number: qNum,
+          questionText: q.questionText,
+          options: formattedOptions,
+          correctLetter: newCorrectLetter
+        });
+
+        outputBlocks.push(`${qNum}. ${q.questionText}\n${formattedOptions.join('\n')}`);
+
+        const badge = document.createElement('div');
+        badge.className = 'key-badge';
+        badge.innerHTML = `${qNum}. <span>${newCorrectLetter}</span>`;
+        keyContainer.appendChild(badge);
+      });
+
+      document.getElementById('outputText').value = outputBlocks.join('\n\n');
+      showStatus(`${lastParsedResults.length} sual qarışdırıldı!`);
+    }
+
+    document.getElementById('markCorrect').addEventListener('change', () => {
+      if (document.getElementById('inputText').value.trim()) shuffleTests();
+    });
+
+    function copyResult() {
+      const text = document.getElementById('outputText').value;
+      if (!text) return;
+      navigator.clipboard.writeText(text);
+      showStatus('Qarışdırılmış suallar kopyalandı!');
+    }
+
+    function copyKey() {
+      if (lastParsedResults.length === 0) return;
+      const keyText = lastParsedResults.map(r => `${r.number}-${r.correctLetter}`).join(', ');
+      navigator.clipboard.writeText(keyText);
+      showStatus('Cavab açarı kopyalandı!');
+    }
+
+    // Nəticəni Word (.docx) olaraq yükləmək
+    async function downloadDocx() {
+      if (lastParsedResults.length === 0) {
+        alert('Əvvəlcə sualları qarışdırın.');
+        return;
+      }
+
+      const { Document, Packer, Paragraph, TextRun } = window.docx;
+      const children = [];
+
+      lastParsedResults.forEach(item => {
+        children.push(
+          new Paragraph({
+            spacing: { before: 160, after: 80 },
+            children: [
+              new TextRun({ text: `${item.number}. ${item.questionText}`, bold: true, size: 24 })
+            ]
+          })
+        );
+
+        item.options.forEach(opt => {
+          children.push(
+            new Paragraph({
+              indent: { left: 360 },
+              spacing: { after: 40 },
+              children: [new TextRun({ text: opt, size: 22 })]
+            })
+          );
+        });
+      });
+
+      // Sonda cavab açarı səhifəsi/bölməsi
+      children.push(
+        new Paragraph({
+          spacing: { before: 400, after: 120 },
+          children: [new TextRun({ text: 'CAVAB AÇARI:', bold: true, size: 24 })]
+        }),
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: lastParsedResults.map(r => `${r.number}-${r.correctLetter}`).join('   '),
+              size: 22
+            })
+          ]
+        })
+      );
+
+      const doc = new Document({
+        sections: [{ children }]
+      });
+
+      const blob = await Packer.toBlob(doc);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Qarisdirilmis_Test_Suallari.docx';
+      a.click();
+      URL.revokeObjectURL(url);
+      showStatus('Word faylı yükləndi!');
+    }
+  </script>
+</body>
+</html>
